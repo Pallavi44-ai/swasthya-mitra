@@ -804,20 +804,36 @@ async function callGeminiAPI(contents, systemInstructionText = null) {
 // ══════════════════════════════════════════════
 // TTS & STT
 // ══════════════════════════════════════════════
+// ══════════════════════════════════════════════
+// TTS & STT (UPGRADED WITH TEXT CLEANER)
+// ══════════════════════════════════════════════
 function speak(text) {
   if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
+  
+  // ✨ THE FIX: Scrub the text of all Markdown formatting before speaking
+  const cleanText = text
+    .replace(/[*_#~`]/g, '')   // Deletes all asterisks, underscores, and hashes
+    .replace(/---/g, ' ')      // Deletes horizontal lines
+    .replace(/-\s/g, ' ')      // Deletes bullet point dashes
+    .replace(/\n/g, ', ');     // Turns line breaks into a natural comma pause for the voice
+
+  const utter = new SpeechSynthesisUtterance(cleanText);
+  
   const langPrefixes = { hindi: 'hi', kannada: 'kn', telugu: 'te', english: 'en' };
   const targetPrefix = langPrefixes[currentUser?.lang || 'english'];
   utter.lang = targetPrefix === 'en' ? 'en-IN' : `${targetPrefix}-IN`;
+  
   if (availableVoices.length === 0) availableVoices = window.speechSynthesis.getVoices();
   let selectedVoice = availableVoices.find(v => v.lang.toLowerCase().includes(targetPrefix));
+  
   if (!selectedVoice && (targetPrefix === 'kn' || targetPrefix === 'te')) {
       selectedVoice = availableVoices.find(v => v.lang.toLowerCase().includes('hi-in'));
   }
+  
   if (selectedVoice) utter.voice = selectedVoice;
   utter.rate = 0.9;
+  
   window.speechSynthesis.speak(utter);
 }
 
